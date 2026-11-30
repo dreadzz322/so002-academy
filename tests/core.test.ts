@@ -86,10 +86,10 @@ describe('5) экспорт и импорт', () => {
     expect(validateImport('{"version":1,"completedIds":"M001"}').ok).toBe(false);
   });
   it('неизвестные и неготовые id не засчитываются', () => {
-    const r = validateImport(JSON.stringify({ version: 1, completedIds: ['M001', 'M999', 'M020', 'M001'], attempts: {}, notes: [], currentId: 'M001', updatedAt: '' }));
+    const r = validateImport(JSON.stringify({ version: 1, completedIds: ['M001', 'M999', 'M030', 'M001'], attempts: {}, notes: [], currentId: 'M001', updatedAt: '' }));
     expect(r.ok).toBe(true);
     expect(r.progress?.completedIds).toEqual(['M001']);
-    expect(r.unknownIds).toEqual(['M999', 'M020']);
+    expect(r.unknownIds).toEqual(['M999', 'M030']);
     expect(xpOf(r.progress!)).toBe(25);
   });
   it('объединение не дублирует миссии', () => {

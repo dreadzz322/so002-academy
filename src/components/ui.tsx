@@ -40,7 +40,12 @@ export function FieldNote({ children, title = 'Полевая заметка' }:
   return <aside className="fieldnote"><div className="label">{title}</div>{children}</aside>;
 }
 
-export const fmt = (v: number, d = 3) => (Number.isFinite(v) ? v.toFixed(d).replace('.', ',') : '—');
+export const fmt = (v: number, d = 3) => {
+  if (!Number.isFinite(v)) return '—';
+  const s = v.toFixed(d);
+  // крошечные отрицательные погрешности округляются до «−0,000» — показываем просто 0
+  return (/^-0\.?0*$/.test(s) ? s.slice(1) : s).replace('.', ',');
+};
 
 /** Подпись угла кратно π, если возможно (например «π/2», «3π/2») */
 export function piLabel(rad: number): string {

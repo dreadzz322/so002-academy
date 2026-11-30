@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { AngleSim, CoordinatesSim, PowersSim, GraphSim, SinCosSim, WaveSim, SlopeSim, RmsSim, ComplexSim, InterferenceSim, PhaseMaskSim } from './basic';
 import { VortexSim, OamSim, FractalSim, LensSim, ContourSim, OamBarsSim } from './optics';
 import { LogisticSim, LorenzSim } from './chaos';
+import { HarmonicsSim, FourierSim, CompareSim } from './spectral';
 
 export interface SimInfo { id: string; title: string; mission: string; about: string; render: (initial?: unknown) => ReactNode }
 
@@ -23,6 +24,9 @@ export const SIMS: SimInfo[] = [
   { id: 'contour', title: 'Обход вокруг вихря', mission: 'M014', about: 'Свёрнутая и развёрнутая фаза, топологический заряд', render: () => <ContourSim /> },
   { id: 'oambars', title: 'Конструктор спектра ОУМ', mission: 'M015', about: 'Доли P_m, среднее и σ', render: () => <OamBarsSim /> },
   { id: 'lens', title: 'Цилиндрическая линза (эталоны E03)', mission: 'M016', about: 'Статические расчётные панели', render: () => <LensSim /> },
+  { id: 'harmonics', title: 'Собери сигнал из гармоник', mission: 'M017', about: 'Амплитуды гармоник, ортогональность, «взлом» сигнала', render: () => <HarmonicsSim /> },
+  { id: 'fourier', title: 'Фурье руками', mission: 'M018', about: 'Коэффициенты c_m, число точек N, алиасинг', render: () => <FourierSim /> },
+  { id: 'compare', title: 'Допрос спектра: TV и энтропия', mission: 'M020', about: 'Два распределения, TV, S в битах', render: () => <CompareSim /> },
   { id: 'oam', title: 'Спектр ОУМ (FFT)', mission: 'M019', about: 'P_m, ΣP, среднее, σ, S, TV, сходимость', render: () => <OamSim /> },
   { id: 'fractal', title: 'Фракталы и маска', mission: 'M021', about: 'Кантор, Серпинский, D, маска δ(φ)', render: () => <FractalSim /> },
   { id: 'logistic', title: 'Логистическое отображение', mission: 'M025', about: 'Бифуркации, две траектории, λ', render: () => <LogisticSim /> },

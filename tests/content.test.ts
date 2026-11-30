@@ -7,11 +7,12 @@ import { checkNumeric } from '../src/lib/numeric';
 import { c, add, mul, abs, abs2, arg, polar, intensityOfSum, interferenceFormula } from '../src/lib/complex';
 import { emptyProgress, recordAnswer, xpOf } from '../src/lib/progress';
 import { ringRadius, contourPhase, spectrumMoments } from '../src/lib/optics';
-import { multiscale } from '../src/lib/fft';
+import { multiscale, oamSpectrum, pOf, totalVariation } from '../src/lib/fft';
+import { avgCosProduct, dftCoeff, SIGNALS, entropyBits, tvDistance } from '../src/lib/spectral';
 
 describe('целостность уроков', () => {
-  it('готовы M001–M016, порядок совпадает с картой', () => {
-    expect([...READY_IDS]).toEqual(CURRICULUM.slice(0, 16).map((x) => x.id));
+  it('готовы M001–M020, порядок совпадает с картой', () => {
+    expect([...READY_IDS]).toEqual(CURRICULUM.slice(0, 20).map((x) => x.id));
   });
   for (const m of MISSIONS) {
     it(`${m.id}: вопросы корректны, модель существует, слои урока заполнены`, () => {
@@ -76,10 +77,56 @@ describe('глава III: комплексные числа и интерфер�
     expect(abs2(add(polar(1, Math.PI), c(1)))).toBeCloseTo(0, 14);
     expect(abs2(add(polar(1, Math.PI / 3), c(1)))).toBeCloseTo(3, 12); // пример из M012
   });
-  it('цепочка всех готовых миссий M001…M016 даёт 400 XP', () => {
+  it('цепочка всех готовых миссий M001…M020 даёт 500 XP', () => {
     let p = emptyProgress();
     for (const m of MISSIONS) m.questions.forEach((_, i) => { p = recordAnswer(p, m.id, i, true, 0); });
-    expect(xpOf(p)).toBe(400);
+    expect(xpOf(p)).toBe(500);
+  });
+});
+
+describe('глава V: гармоники, Фурье, спектр, энтропия', () => {
+  it('ортогональность косинусов', () => {
+    expect(avgCosProduct(1, 3)).toBeCloseTo(0, 12);
+    expect(avgCosProduct(2, 5)).toBeCloseTo(0, 12);
+    expect(avgCosProduct(3, 3)).toBeCloseTo(0.5, 12);
+  });
+  it('коэффициенты Фурье: cos φ → c₁ = c₋₁ = ½, exp(2iφ) → c₂ = 1', () => {
+    expect(dftCoeff(SIGNALS.cos1.f, 1, 32)[0]).toBeCloseTo(0.5, 12);
+    expect(dftCoeff(SIGNALS.cos1.f, -1, 32)[0]).toBeCloseTo(0.5, 12);
+    expect(Math.hypot(...dftCoeff(SIGNALS.cos1.f, 0, 32))).toBeCloseTo(0, 12);
+    expect(dftCoeff(SIGNALS.vortex2.f, 2, 32)[0]).toBeCloseTo(1, 12);
+    // действительный сигнал: c₋ₘ = c_m* (сопряжённое)
+    const a = dftCoeff(SIGNALS.mix.f, 2, 32), b = dftCoeff(SIGNALS.mix.f, -2, 32);
+    expect(a[0]).toBeCloseTo(b[0], 12); expect(a[1]).toBeCloseTo(-b[1], 12);
+  });
+  it('алиасинг: cos 5φ на 8 точках даёт пики на ±3', () => {
+    expect(Math.hypot(...dftCoeff(SIGNALS.cos5.f, 3, 8))).toBeCloseTo(0.5, 12);
+    expect(Math.hypot(...dftCoeff(SIGNALS.cos5.f, -3, 8))).toBeCloseTo(0.5, 12);
+    expect(Math.hypot(...dftCoeff(SIGNALS.cos5.f, 5, 16))).toBeCloseTo(0.5, 12);
+    expect(Math.hypot(...dftCoeff(SIGNALS.cos5.f, 3, 16))).toBeCloseTo(0, 12);
+  });
+  it('Якоби–Ангер: δ = 0,5·cos 3φ, ℓ = 1 → P₁ = J₀(0,5)², P₄ = P₋₂ = J₁(0,5)², σ = 1,5/√2', () => {
+    const J0 = 0.938469807240813, J1 = 0.242268457674874; // табличные значения J₀(0,5), J₁(0,5)
+    const s = oamSpectrum(1, [{ k: 3, amp: 1, theta: 0 }], 0.5, 1024);
+    expect(pOf(s, 1)).toBeCloseTo(J0 ** 2, 10);
+    expect(pOf(s, 4)).toBeCloseTo(J1 ** 2, 10);
+    expect(pOf(s, -2)).toBeCloseTo(J1 ** 2, 10);
+    expect(Math.sqrt(s.variance)).toBeCloseTo(1.5 / Math.SQRT2, 8);
+  });
+  it('поворот и отражение маски не меняют спектр (E01)', () => {
+    const th = [0.4, 1.9, 3.3, 5.0], k = [1, 3, 9, 27], alpha = 0.77;
+    const base = oamSpectrum(1, multiscale(4, 0.65, 3, th), 0.5, 4096);
+    const rotated = oamSpectrum(1, multiscale(4, 0.65, 3, th.map((t, i) => t + k[i] * alpha)), 0.5, 4096);
+    const reflected = oamSpectrum(1, multiscale(4, 0.65, 3, th.map((t) => Math.PI - t)), 0.5, 4096); // δ(φ) → −δ(−φ)
+    expect(totalVariation(base, rotated)).toBeLessThan(1e-12);
+    expect(totalVariation(base, reflected)).toBeLessThan(1e-12);
+  });
+  it('энтропия и TV на примерах урока', () => {
+    expect(entropyBits([1])).toBe(0);
+    expect(entropyBits([0.25, 0.25, 0.25, 0.25])).toBeCloseTo(2, 12);
+    expect(entropyBits([0.75, 0.25])).toBeCloseTo(0.8112781, 6);
+    expect(tvDistance([0.5, 0.5], [0.75, 0.25])).toBeCloseTo(0.25, 12);
+    expect(tvDistance([1, 0], [0, 1])).toBeCloseTo(1, 12);
   });
 });
 

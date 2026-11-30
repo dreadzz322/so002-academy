@@ -219,7 +219,7 @@ export function OamSim() {
           <select value={N} onChange={(e) => setN(Number(e.target.value))}>{[2048, 4096, 8192].map((v) => <option key={v}>{v}</option>)}</select></label>
       </div>
       <div className="readout" style={{ marginTop: 8 }}>
-        <span>ΣP_m = {spec.total.toFixed(12)}</span>
+        <span>ΣP_m = {fmt(spec.total, 12)}</span>
         <span>среднее ⟨m⟩ = {fmt(spec.mean, 6)} (теория: ℓ = {ell})</span>
         <span>σ = {fmt(Math.sqrt(spec.variance), 4)} (теория √((ε²/2)Σ(aⁿbⁿ)²) = {fmt(Math.sqrt(theoryVar), 4)} = RMS δ′ {fmt(gradRms, 4)})</span>
         <span>S = {fmt(spec.entropyBits, 4)} бит · RMS δ = {fmt(rms, 4)} рад</span>
