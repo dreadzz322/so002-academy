@@ -9,10 +9,11 @@ import { emptyProgress, recordAnswer, xpOf } from '../src/lib/progress';
 import { ringRadius, contourPhase, spectrumMoments } from '../src/lib/optics';
 import { multiscale, oamSpectrum, pOf, totalVariation } from '../src/lib/fft';
 import { avgCosProduct, dftCoeff, SIGNALS, entropyBits, tvDistance } from '../src/lib/spectral';
+import { sierpinskiBoxes, slope, weierstrassD, topHarmonicShare, minimalResonance, describeResonance, tvExponent } from '../src/lib/fractal';
 
 describe('целостность уроков', () => {
-  it('готовы M001–M020, порядок совпадает с картой', () => {
-    expect([...READY_IDS]).toEqual(CURRICULUM.slice(0, 20).map((x) => x.id));
+  it('готовы M001–M024, порядок совпадает с картой', () => {
+    expect([...READY_IDS]).toEqual(CURRICULUM.slice(0, 24).map((x) => x.id));
   });
   for (const m of MISSIONS) {
     it(`${m.id}: вопросы корректны, модель существует, слои урока заполнены`, () => {
@@ -77,10 +78,50 @@ describe('глава III: комплексные числа и интерфер�
     expect(abs2(add(polar(1, Math.PI), c(1)))).toBeCloseTo(0, 14);
     expect(abs2(add(polar(1, Math.PI / 3), c(1)))).toBeCloseTo(3, 12); // пример из M012
   });
-  it('цепочка всех готовых миссий M001…M020 даёт 500 XP', () => {
+  it('цепочка всех готовых миссий M001…M024 даёт 600 XP', () => {
     let p = emptyProgress();
     for (const m of MISSIONS) m.questions.forEach((_, i) => { p = recordAnswer(p, m.id, i, true, 0); });
-    expect(xpOf(p)).toBe(500);
+    expect(xpOf(p)).toBe(600);
+  });
+});
+
+describe('глава VI: фракталы, размерность, резонансы', () => {
+  it('Серпинский: 3^k клеток на масштабах со структурой, ×4 на более мелких', () => {
+    for (let k = 1; k <= 4; k++) expect(sierpinskiBoxes(4, k)).toBe(3 ** k);
+    expect(sierpinskiBoxes(4, 5)).toBe(81 * 4);
+    expect(sierpinskiBoxes(4, 6)).toBe(81 * 16);
+    const ks = [1, 2, 3, 4, 5, 6];
+    expect(slope(ks.map((k) => k * Math.log(2)), ks.map((k) => Math.log(sierpinskiBoxes(6, k))))).toBeCloseTo(Math.log(3) / Math.log(2), 10);
+  });
+  it('размерность Вейерштрасса и доля верхней гармоники в σ² (числа урока M023)', () => {
+    expect(weierstrassD(0.65, 3)).toBeCloseTo(1.6079, 4);
+    expect(weierstrassD(0.5, 3)).toBeCloseTo(1.3691, 4);
+    expect(topHarmonicShare(0.65, 3, 6)).toBeCloseTo(0.737, 3);
+  });
+  it('кратчайший резонанс: W = b + 1 для bⁿ, W = 4 для {1,5,7} и {3,5,7}, W = 8 для {1,7,49}', () => {
+    expect(minimalResonance([1, 3, 9, 27, 81, 243])?.W).toBe(4);
+    expect(minimalResonance([1, 5, 25, 125])?.W).toBe(6);
+    expect(minimalResonance([1, 2, 4, 8, 16])?.W).toBe(3);
+    expect(minimalResonance([1, 5, 7])?.W).toBe(4);
+    expect(minimalResonance([3, 5, 7])?.W).toBe(4);
+    expect(minimalResonance([1, 7, 49])?.W).toBe(8);
+    const r = minimalResonance([1, 3])!;
+    expect(r.q.reduce((s, x, i) => s + x * [1, 3][i], 0)).toBe(0);
+    expect(describeResonance([1, 3], r.q)).toMatch(/1 \+ 1 \+ 1 = 3|3 = 1 \+ 1 \+ 1/);
+  });
+  it('различные нечётные частоты: W всегда ≥ 4 (перебор наборов)', () => {
+    const odd = [1, 3, 5, 7, 9, 11, 13, 15];
+    for (let i = 0; i < odd.length; i++) for (let j = i + 1; j < odd.length; j++) for (let k = j + 1; k < odd.length; k++)
+      expect(minimalResonance([odd[i], odd[j], odd[k]], 12)!.W).toBeGreaterThanOrEqual(4);
+  });
+  it('численный наклон TV по ε совпадает с W (±0,15)', () => {
+    for (const [ks, W] of [[[1, 3, 9, 27], 4], [[1, 5, 25, 125], 6], [[1, 2, 4, 8, 16], 3], [[1, 5, 7], 4], [[1, 7, 49], 8]] as [number[], number][])
+      expect(Math.abs(tvExponent(ks).slope - W), `набор ${ks}`).toBeLessThan(0.15);
+  });
+  it('поворот не меняет замыкающие фазы ψₙ = θₙ₊₁ − 3θₙ', () => {
+    const th = [0.3, 1.7, 4.1, 2.2], alpha = 0.9;
+    const rot = th.map((t, n) => t + 3 ** n * alpha);
+    for (let n = 0; n < 3; n++) expect(rot[n + 1] - 3 * rot[n]).toBeCloseTo(th[n + 1] - 3 * th[n], 12);
   });
 });
 

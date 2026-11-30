@@ -4,6 +4,7 @@ import { AngleSim, CoordinatesSim, PowersSim, GraphSim, SinCosSim, WaveSim, Slop
 import { VortexSim, OamSim, FractalSim, LensSim, ContourSim, OamBarsSim } from './optics';
 import { LogisticSim, LorenzSim } from './chaos';
 import { HarmonicsSim, FourierSim, CompareSim } from './spectral';
+import { BoxCountSim, MaskZoomSim, ResonanceSim } from './fractal';
 
 export interface SimInfo { id: string; title: string; mission: string; about: string; render: (initial?: unknown) => ReactNode }
 
@@ -29,6 +30,9 @@ export const SIMS: SimInfo[] = [
   { id: 'compare', title: 'Допрос спектра: TV и энтропия', mission: 'M020', about: 'Два распределения, TV, S в битах', render: () => <CompareSim /> },
   { id: 'oam', title: 'Спектр ОУМ (FFT)', mission: 'M019', about: 'P_m, ΣP, среднее, σ, S, TV, сходимость', render: () => <OamSim /> },
   { id: 'fractal', title: 'Фракталы и маска', mission: 'M021', about: 'Кантор, Серпинский, D, маска δ(φ)', render: () => <FractalSim /> },
+  { id: 'boxcount', title: 'Подсчёт клеток', mission: 'M022', about: 'Размерность Серпинского по клеткам и конечные масштабы', render: () => <BoxCountSim /> },
+  { id: 'maskzoom', title: 'Лупа для маски', mission: 'M023', about: 'Конечная сумма гармоник под увеличением', render: () => <MaskZoomSim /> },
+  { id: 'resonance', title: 'Детектор резонансов', mission: 'M024', about: 'Вес W и измеренный наклон TV по ε', render: () => <ResonanceSim /> },
   { id: 'logistic', title: 'Логистическое отображение', mission: 'M025', about: 'Бифуркации, две траектории, λ', render: () => <LogisticSim /> },
   { id: 'lorenz', title: 'Система Лоренца', mission: 'M028', about: 'RK4, проекция 3D, проверка шага', render: () => <LorenzSim /> },
 ];
