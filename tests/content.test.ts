@@ -9,11 +9,12 @@ import { emptyProgress, recordAnswer, xpOf } from '../src/lib/progress';
 import { ringRadius, contourPhase, spectrumMoments } from '../src/lib/optics';
 import { multiscale, oamSpectrum, pOf, totalVariation } from '../src/lib/fft';
 import { avgCosProduct, dftCoeff, SIGNALS, entropyBits, tvDistance } from '../src/lib/spectral';
+import { fixedPoints, period2, detectPeriod, lyapunov, iterate, noisyIterate, lorenzInfo, LORENZ_CLASSIC, logistic as logisticStep } from '../src/lib/chaos';
 import { sierpinskiBoxes, slope, weierstrassD, topHarmonicShare, minimalResonance, describeResonance, tvExponent } from '../src/lib/fractal';
 
 describe('целостность уроков', () => {
-  it('готовы M001–M024, порядок совпадает с картой', () => {
-    expect([...READY_IDS]).toEqual(CURRICULUM.slice(0, 24).map((x) => x.id));
+  it('готовы M001–M028, порядок совпадает с картой', () => {
+    expect([...READY_IDS]).toEqual(CURRICULUM.slice(0, 28).map((x) => x.id));
   });
   for (const m of MISSIONS) {
     it(`${m.id}: вопросы корректны, модель существует, слои урока заполнены`, () => {
@@ -78,10 +79,51 @@ describe('глава III: комплексные числа и интерфер�
     expect(abs2(add(polar(1, Math.PI), c(1)))).toBeCloseTo(0, 14);
     expect(abs2(add(polar(1, Math.PI / 3), c(1)))).toBeCloseTo(3, 12); // пример из M012
   });
-  it('цепочка всех готовых миссий M001…M024 даёт 600 XP', () => {
+  it('цепочка всех готовых миссий M001…M028 даёт 700 XP', () => {
     let p = emptyProgress();
     for (const m of MISSIONS) m.questions.forEach((_, i) => { p = recordAnswer(p, m.id, i, true, 0); });
-    expect(xpOf(p)).toBe(600);
+    expect(xpOf(p)).toBe(700);
+  });
+});
+
+describe('глава VII: обратная связь, бифуркации, хаос', () => {
+  it('неподвижные точки и устойчивость: r = 2,5 → 0,6 и f′ = −0,5; r = 3,5 неустойчиво', () => {
+    const fp = fixedPoints(2.5)[1];
+    expect(fp.x).toBeCloseTo(0.6, 12); expect(fp.deriv).toBeCloseTo(-0.5, 12); expect(fp.stable).toBe(true);
+    expect(fixedPoints(3.5)[1].stable).toBe(false);
+    expect(fixedPoints(0.8)).toHaveLength(1); // при r ≤ 1 только x* = 0
+  });
+  it('цикл периода 2 при r = 3,2: формула совпадает с итерациями', () => {
+    const [lo, hi] = period2(3.2)!;
+    expect(hi).toBeCloseTo(0.79946, 4); expect(lo).toBeCloseTo(0.51304, 4);
+    expect(logisticStep(3.2, lo)).toBeCloseTo(hi, 12); expect(logisticStep(3.2, hi)).toBeCloseTo(lo, 12);
+    expect(detectPeriod(3.2)).toBe(2);
+  });
+  it('удвоения периода: 1 → 2 → 4 → 8 и период 3 в окне 3,83', () => {
+    expect(detectPeriod(2.8)).toBe(1);
+    expect(detectPeriod(3.2)).toBe(2);
+    expect(detectPeriod(3.5)).toBe(4);
+    expect(detectPeriod(3.55)).toBe(8);
+    expect(detectPeriod(3.83)).toBe(3);
+    expect(detectPeriod(3.9)).toBeNull();
+  });
+  it('λ: при r = 4 ≈ ln 2, при r = 2,9 < 0; ошибка 1e−10 доходит до ~1 за ≈ 33 шага', () => {
+    expect(lyapunov(4, 0.2137).lambda).toBeCloseTo(Math.LN2, 2);
+    expect(lyapunov(2.9).lambda).toBeLessThan(0);
+    expect(Math.log2(1e10)).toBeCloseTo(33.2, 1);
+  });
+  it('детерминированность: без шума повтор даёт ту же траекторию, с шумом — другую', () => {
+    expect(iterate(3.9, 0.3, 200)).toEqual(iterate(3.9, 0.3, 200));
+    const a = noisyIterate(2.9, 0.3, 100, 1e-3, 1), b = noisyIterate(2.9, 0.3, 100, 1e-3, 2);
+    expect(Math.abs(a[100] - b[100])).toBeGreaterThan(1e-6);
+    expect(noisyIterate(2.9, 0.3, 100, 1e-3, 1)).toEqual(a); // тот же seed — та же реализация
+  });
+  it('Лоренц: C± = (±√72, ±√72, 27), сжатие σ + 1 + β = 13,667; C± — действительно неподвижные', () => {
+    const { cPlus, contraction } = lorenzInfo(LORENZ_CLASSIC);
+    expect(cPlus[0]).toBeCloseTo(Math.sqrt(72), 12); expect(cPlus[2]).toBe(27);
+    expect(contraction).toBeCloseTo(13.6667, 4);
+    const [x, y, z] = cPlus, { sigma, rho, beta } = LORENZ_CLASSIC;
+    expect(sigma * (y - x)).toBeCloseTo(0, 12); expect(x * (rho - z) - y).toBeCloseTo(0, 12); expect(x * y - beta * z).toBeCloseTo(0, 10);
   });
 });
 

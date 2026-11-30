@@ -1,7 +1,88 @@
 // Учебные модели хаоса: логистическое отображение и система Лоренца
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Slider, fmt } from '../ui';
-import { iterate, bifurcation, lyapunov, lorenzRK4, LORENZ_CLASSIC } from '../../lib/chaos';
+import { iterate, bifurcation, lyapunov, lorenzRK4, LORENZ_CLASSIC, fixedPoints, period2, detectPeriod, noisyIterate, lorenzInfo } from '../../lib/chaos';
+
+/* ---------- Паутинная диаграмма ---------- */
+export function CobwebSim() {
+  const [r, setR] = useState(2);
+  const [x0, setX0] = useState(0.2);
+  const [steps, setSteps] = useState(20);
+  const S = 300, P = (v: number) => 10 + v * (S - 20), Q = (v: number) => S - 10 - v * (S - 20);
+  const traj = iterate(r, x0, steps);
+  let d = `M${P(traj[0])},${Q(0)}`;
+  for (let i = 0; i < steps; i++) d += ` L${P(traj[i])},${Q(traj[i + 1])} L${P(traj[i + 1])},${Q(traj[i + 1])}`;
+  const curve = Array.from({ length: 101 }, (_, i) => { const x = i / 100; return `${i ? 'L' : 'M'}${P(x)},${Q(r * x * (1 - x))}`; }).join('');
+  const fps = fixedPoints(r), p2 = period2(r), per = detectPeriod(r, x0);
+  return (
+    <div className="sim">
+      <div className="simgrid">
+        <svg viewBox={`0 0 ${S} ${S}`} role="img" aria-label={`Паутинная диаграмма при r = ${r}`}>
+          <rect x={10} y={10} width={S - 20} height={S - 20} fill="none" stroke="#d9ccb2" />
+          <line x1={P(0)} y1={Q(0)} x2={P(1)} y2={Q(1)} stroke="#bbb" strokeDasharray="4 3" />
+          <path d={curve} fill="none" stroke="#233D49" strokeWidth="2" />
+          <path d={d} fill="none" stroke="#96372E" strokeWidth="1.2" />
+          {fps.map((f) => <circle key={f.x} cx={P(f.x)} cy={Q(f.x)} r="5" fill={f.stable ? '#2e6b3a' : '#fff'} stroke="#2e6b3a" strokeWidth="2" />)}
+          <g fontSize="10" fontFamily="ui-monospace, monospace" fill="#55544a"><text x={S - 12} y={S - 14} textAnchor="end">xₙ</text><text x={14} y={22}>xₙ₊₁</text></g>
+        </svg>
+        <div>
+          <Slider label="r" value={r} min={0.5} max={4} step={0.01} onChange={setR} format={(v) => fmt(v, 2)} />
+          <Slider label="x₀" value={x0} min={0.01} max={0.99} step={0.01} onChange={setX0} format={(v) => fmt(v, 2)} />
+          <Slider label="шагов" value={steps} min={1} max={100} step={1} onChange={setSteps} />
+          <div className="row" style={{ margin: '6px 0' }}>{[2, 2.8, 3.3, 3.9].map((v) => <button key={v} className="btn small" onClick={() => setR(v)}>r = {String(v).replace('.', ',')}</button>)}</div>
+          <div className="readout">
+            {fps.map((f) => <span key={f.x}>x* = {fmt(f.x, 4)}: f′ = {fmt(f.deriv, 3)} → {f.stable ? 'устойчива' : 'неустойчива'}</span>)}
+            {p2 && <span>цикл периода 2 (формула): {fmt(p2[0], 4)} и {fmt(p2[1], 4)}</span>}
+            <span>установившийся период: {per ?? 'не найден до 64 (хаос или очень длинный цикл)'}</span>
+          </div>
+        </div>
+      </div>
+      <p className="sim-note">Синяя кривая — f(x) = r·x(1 − x), пунктир — диагональ y = x. Красная ломаная: вверх к кривой (новое значение), вбок к диагонали (подставляем снова). Зелёные кружки — неподвижные точки: закрашенный — устойчивая, пустой — неустойчивая.</p>
+    </div>
+  );
+}
+
+/* ---------- Разбегание траекторий и шум ---------- */
+export function DivergenceSim() {
+  const [r, setR] = useState(4);
+  const [noisy, setNoisy] = useState(false);
+  const [noise, setNoise] = useState(0.001);
+  const [run, setRun] = useState(1);
+  const n = 60, x0 = 0.2137;
+  // хаос: две траектории с разницей 1e−10 в начале; шум: два запуска с одинаковым x₀ и разными реализациями шума
+  const a = noisy ? noisyIterate(r, x0, n, noise, 100 + run) : iterate(r, x0, n);
+  const b = noisy ? noisyIterate(r, x0, n, noise, 200 + run) : iterate(r, x0 + 1e-10, n);
+  const logd = a.map((v, i) => Math.log10(Math.max(1e-17, Math.abs(v - b[i]))));
+  const { lambda } = lyapunov(r);
+  const W = 520, H = 200, X = (i: number) => (i / n) * W, Y = (v: number) => H - 10 - ((v + 17) / 17) * (H - 20);
+  const d = logd.map((v, i) => `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join('');
+  const theory = noisy || !(lambda > 0) ? '' : Array.from({ length: n + 1 }, (_, i) => { const v = -10 + (lambda * i) / Math.LN10; return v > 0 ? null : `${i ? 'L' : 'M'}${X(i).toFixed(1)},${Y(v).toFixed(1)}`; }).filter(Boolean).join('').replace(/^L/, 'M');
+  return (
+    <div className="sim">
+      <svg viewBox={`0 0 ${W} ${H + 14}`} role="img" aria-label="Логарифм разницы двух траекторий">
+        {[-15, -10, -5, 0].map((v) => <g key={v}><line x1={0} x2={W} y1={Y(v)} y2={Y(v)} stroke="#eee6d6" /><text x={2} y={Y(v) - 2} fontSize="10" fontFamily="ui-monospace, monospace" fill="#55544a">10^{v}</text></g>)}
+        {theory && <path d={theory} fill="none" stroke="#97703B" strokeDasharray="5 3" strokeWidth="1.5" />}
+        <path d={d} fill="none" stroke="#96372E" strokeWidth="2" />
+        <text x={W} y={H + 12} textAnchor="end" fontSize="10" fontFamily="ui-monospace, monospace" fill="#55544a">шаг n (0…{n})</text>
+      </svg>
+      <div className="controls">
+        <Slider label="r" value={r} min={2.5} max={4} step={0.01} onChange={setR} format={(v) => fmt(v, 2)} />
+        {noisy && <Slider label="амплитуда шума, log₁₀" value={Math.log10(noise)} min={-6} max={-1} step={1} onChange={(v) => setNoise(10 ** v)} format={(v) => `10^${v}`} />}
+      </div>
+      <div className="row">
+        <label className="row"><input type="checkbox" checked={noisy} onChange={(e) => setNoisy(e.target.checked)} /> режим «шум»: одинаковый x₀, разный шум</label>
+        {noisy && <button className="btn small" onClick={() => setRun((v) => v + 1)}>новые реализации шума</button>}
+        {[2.9, 3.9, 4].map((v) => <button key={v} className="btn small" onClick={() => setR(v)}>r = {String(v).replace('.', ',')}</button>)}
+      </div>
+      <div className="readout" style={{ marginTop: 6 }}>
+        <span>{noisy ? `два запуска с одинаковым x₀ = ${x0}, шум ±${noise}` : `две траектории без шума, разница в начале 10⁻¹⁰`}</span>
+        <span>показатель Ляпунова λ(r) = {Number.isFinite(lambda) ? fmt(lambda, 3) : '−∞'} {!noisy && lambda > 0 ? `· пунктир: рост 10⁻¹⁰·e^(λn)` : ''}</span>
+        <span>разница на шаге {n}: {Math.abs(a[n] - b[n]).toExponential(1)}</span>
+      </div>
+      <p className="sim-note">Без шума при r = 2,9 разница падает (λ &lt; 0), при r = 4 растёт по прямой в логарифмическом масштабе (λ = ln 2). С шумом траектории расходятся даже при r = 2,9 — но это расхождение даёт шум, а не хаос. Повтор без шума с тем же x₀ всегда даёт ту же траекторию.</p>
+    </div>
+  );
+}
 
 export function LogisticSim() {
   const [r, setR] = useState(2);
@@ -81,6 +162,7 @@ export function LorenzSim() {
       <div className="readout">
         <span>σ = 10, ρ = 28, β = 8/3; метод Рунге–Кутты 4-го порядка; t = 0…40</span>
         <span>проверка сходимости: |r(dt) − r(dt/2)| при t = 2: {check.toExponential(2)} {check > 1e-3 ? '(уменьши dt)' : '(сходится)'}</span>
+        <span>неподвижные точки C± = (±{fmt(lorenzInfo(LORENZ_CLASSIC).cPlus[0], 3)}; ±{fmt(lorenzInfo(LORENZ_CLASSIC).cPlus[1], 3)}; {fmt(lorenzInfo(LORENZ_CLASSIC).cPlus[2], 0)}) · сжатие объёма σ + 1 + β = {fmt(lorenzInfo(LORENZ_CLASSIC).contraction, 3)}</span>
       </div>
       <p className="sim-note">Оси x, y, z — это переменные состояния (фазовое пространство), а не координаты в физическом пространстве. Лоренц — учебная модель конвекции; рисунок аттрактора не доказывает хаос в оптическом пучке. Для этого нужна физически мотивированная обратная связь (план E05–E06).</p>
     </div>

@@ -41,7 +41,52 @@ export function lyapunov(r: number, x0 = 0.2, transient = 1000, n = 20000): { la
   return { lambda: superstable ? -Infinity : cnt ? sum / cnt : -Infinity, zeroDerivativeHits: zero, superstable };
 }
 
+/** Неподвижные точки логистического отображения и производная в них: f′(x) = r(1 − 2x) */
+export function fixedPoints(r: number): { x: number; deriv: number; stable: boolean }[] {
+  const pts = [0];
+  if (r > 1) pts.push(1 - 1 / r);
+  return pts.map((x) => { const deriv = r * (1 - 2 * x); return { x, deriv, stable: Math.abs(deriv) < 1 }; });
+}
+
+/** Цикл периода 2 (существует при r > 3): x = [(r + 1) ± √((r + 1)(r − 3))] / (2r) */
+export function period2(r: number): [number, number] | null {
+  if (r <= 3) return null;
+  const s = Math.sqrt((r + 1) * (r - 3));
+  return [(r + 1 - s) / (2 * r), (r + 1 + s) / (2 * r)];
+}
+
+/** Наименьший период установившегося режима (до maxP), или null — если цикл не найден (хаос или длинный период) */
+export function detectPeriod(r: number, x0 = 0.2, maxP = 64, tol = 1e-6): number | null {
+  let x = x0;
+  for (let i = 0; i < 5000; i++) x = logistic(r, x);
+  const orbit = [x];
+  for (let i = 0; i < maxP; i++) { x = logistic(r, x); orbit.push(x); }
+  for (let p = 1; p <= maxP; p++) if (Math.abs(orbit[p] - orbit[0]) < tol) return p;
+  return null;
+}
+
+/** Генератор псевдослучайных чисел (детерминированный по seed), нормальное распределение по Боксу–Мюллеру */
+export function gaussianRng(seed: number): () => number {
+  let s = seed >>> 0;
+  const u = () => { s = (s * 1664525 + 1013904223) >>> 0; return (s + 0.5) / 2 ** 32; };
+  return () => Math.sqrt(-2 * Math.log(u())) * Math.cos(2 * Math.PI * u());
+}
+
+/** Траектория с добавленным шумом амплитуды noise (значения обрезаются в [0, 1]) */
+export function noisyIterate(r: number, x0: number, n: number, noise: number, seed: number): number[] {
+  const g = gaussianRng(seed), out = [x0];
+  let x = x0;
+  for (let i = 0; i < n; i++) { x = Math.min(1, Math.max(0, logistic(r, x) + noise * g())); out.push(x); }
+  return out;
+}
+
 export interface Lorenz { sigma: number; rho: number; beta: number }
+
+/** Неподвижные точки Лоренца C± = (±√(β(ρ−1)), ±√(β(ρ−1)), ρ−1) и скорость сжатия объёма σ + 1 + β */
+export function lorenzInfo(p: Lorenz): { cPlus: number[]; contraction: number } {
+  const a = Math.sqrt(p.beta * (p.rho - 1));
+  return { cPlus: [a, a, p.rho - 1], contraction: p.sigma + 1 + p.beta };
+}
 export const LORENZ_CLASSIC: Lorenz = { sigma: 10, rho: 28, beta: 8 / 3 };
 
 function lorenzRhs(p: Lorenz, [x, y, z]: number[]): number[] {

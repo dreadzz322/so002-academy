@@ -2,7 +2,7 @@
 import type { ReactNode } from 'react';
 import { AngleSim, CoordinatesSim, PowersSim, GraphSim, SinCosSim, WaveSim, SlopeSim, RmsSim, ComplexSim, InterferenceSim, PhaseMaskSim } from './basic';
 import { VortexSim, OamSim, FractalSim, LensSim, ContourSim, OamBarsSim } from './optics';
-import { LogisticSim, LorenzSim } from './chaos';
+import { LogisticSim, LorenzSim, CobwebSim, DivergenceSim } from './chaos';
 import { HarmonicsSim, FourierSim, CompareSim } from './spectral';
 import { BoxCountSim, MaskZoomSim, ResonanceSim } from './fractal';
 
@@ -34,6 +34,8 @@ export const SIMS: SimInfo[] = [
   { id: 'maskzoom', title: 'Лупа для маски', mission: 'M023', about: 'Конечная сумма гармоник под увеличением', render: () => <MaskZoomSim /> },
   { id: 'resonance', title: 'Детектор резонансов', mission: 'M024', about: 'Вес W и измеренный наклон TV по ε', render: () => <ResonanceSim /> },
   { id: 'logistic', title: 'Логистическое отображение', mission: 'M025', about: 'Бифуркации, две траектории, λ', render: () => <LogisticSim /> },
+  { id: 'cobweb', title: 'Паутинная диаграмма', mission: 'M025', about: 'Итерации, неподвижные точки, устойчивость', render: () => <CobwebSim /> },
+  { id: 'divergence', title: 'Хаос или шум', mission: 'M027', about: 'Разбегание траекторий, λ, режим шума', render: () => <DivergenceSim /> },
   { id: 'lorenz', title: 'Система Лоренца', mission: 'M028', about: 'RK4, проекция 3D, проверка шага', render: () => <LorenzSim /> },
 ];
 export const SIM_BY_ID = Object.fromEntries(SIMS.map((s) => [s.id, s]));
