@@ -27,7 +27,8 @@ function Axes({ f, xTicks, yTicks, xLabel, yLabel, xFmt = String, yFmt = String 
       <line x1={0} x2={f.W} y1={sy(f, zy)} y2={sy(f, zy)} stroke="#272720" />
       <line y1={0} y2={f.H} x1={sx(f, zx)} x2={sx(f, zx)} stroke="#272720" />
       {xTicks.map((t) => <text key={'tx' + t} x={sx(f, t)} y={Math.min(f.H - 2, sy(f, zy) + 13)} textAnchor="middle">{xFmt(t)}</text>)}
-      {yTicks.map((t) => t !== 0 && <text key={'ty' + t} x={sx(f, zx) + 4} y={sy(f, t) - 3}>{yFmt(t)}</text>)}
+      {/* верхние метки не подписываем, если они налезают на название оси */}
+      {yTicks.map((t) => t !== 0 && sy(f, t) > 22 && <text key={'ty' + t} x={sx(f, zx) + 4} y={sy(f, t) - 3}>{yFmt(t)}</text>)}
       <text x={f.W - 4} y={sy(f, zy) - 6} textAnchor="end" fill="#233D49" fontWeight="bold">{xLabel}</text>
       <text x={sx(f, zx) + 6} y={12} fill="#233D49" fontWeight="bold">{yLabel}</text>
     </g>

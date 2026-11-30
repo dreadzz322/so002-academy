@@ -6,10 +6,12 @@ import { SIM_BY_ID } from '../src/components/sims';
 import { checkNumeric } from '../src/lib/numeric';
 import { c, add, mul, abs, abs2, arg, polar, intensityOfSum, interferenceFormula } from '../src/lib/complex';
 import { emptyProgress, recordAnswer, xpOf } from '../src/lib/progress';
+import { ringRadius, contourPhase, spectrumMoments } from '../src/lib/optics';
+import { multiscale } from '../src/lib/fft';
 
 describe('целостность уроков', () => {
-  it('готовы M001–M012, порядок совпадает с картой', () => {
-    expect([...READY_IDS]).toEqual(CURRICULUM.slice(0, 12).map((x) => x.id));
+  it('готовы M001–M016, порядок совпадает с картой', () => {
+    expect([...READY_IDS]).toEqual(CURRICULUM.slice(0, 16).map((x) => x.id));
   });
   for (const m of MISSIONS) {
     it(`${m.id}: вопросы корректны, модель существует, слои урока заполнены`, () => {
@@ -74,9 +76,36 @@ describe('глава III: комплексные числа и интерфер�
     expect(abs2(add(polar(1, Math.PI), c(1)))).toBeCloseTo(0, 14);
     expect(abs2(add(polar(1, Math.PI / 3), c(1)))).toBeCloseTo(3, 12); // пример из M012
   });
-  it('цепочка M001…M012 даёт 300 XP и ранг 3', () => {
+  it('цепочка всех готовых миссий M001…M016 даёт 400 XP', () => {
     let p = emptyProgress();
     for (const m of MISSIONS) m.questions.forEach((_, i) => { p = recordAnswer(p, m.id, i, true, 0); });
-    expect(xpOf(p)).toBe(300);
+    expect(xpOf(p)).toBe(400);
+  });
+});
+
+describe('глава IV: вихри, заряд, ОУМ', () => {
+  it('радиус яркого кольца r = w√(|ℓ|/2) совпадает с численным максимумом I(r)', () => {
+    for (const ell of [1, 2, 3, -2]) {
+      let best = 0, rBest = 0;
+      for (let r = 0; r <= 3; r += 1e-4) { const I = r ** (2 * Math.abs(ell)) * Math.exp(-2 * r * r); if (I > best) { best = I; rBest = r; } }
+      expect(rBest).toBeCloseTo(ringRadius(ell), 3);
+    }
+  });
+  it('заряд по контуру = ℓ; вне центра — 0; периодическая маска заряд не меняет', () => {
+    for (const ell of [-3, -1, 0, 1, 2, 3]) expect(contourPhase(ell, 0, 0, 1).charge).toBe(ell);
+    expect(contourPhase(2, 1.2, 0, 0.5).charge).toBe(0);
+    expect(contourPhase(1, 0.3, -0.2, 1, multiscale(3, 0.65, 3, [0.4, 1.3, 2.2]), 0.8).charge).toBe(1);
+  });
+  it('развёрнутая фаза непрерывна, свёрнутая — в [0, 2π)', () => {
+    const d = contourPhase(2, 0, 0, 1);
+    d.wrapped.forEach((v) => { expect(v).toBeGreaterThanOrEqual(0); expect(v).toBeLessThan(2 * Math.PI); });
+    for (let i = 1; i < d.unwrapped.length; i++) expect(Math.abs(d.unwrapped[i] - d.unwrapped[i - 1])).toBeLessThan(Math.PI);
+  });
+  it('моменты спектра: пример M015 и E01 (⟨m⟩ = ℓ при маске)', () => {
+    const s = spectrumMoments({ [-1]: 0.25, 1: 0.75 });
+    expect(s.mean).toBeCloseTo(0.5, 12);
+    expect(s.sigma).toBeCloseTo(Math.sqrt(0.75), 12);
+    expect(spectrumMoments({ 0: 0.5, 2: 0.5 }).sigma).toBeCloseTo(1, 12);
+    expect(spectrumMoments({ 2: 1 }).sigma).toBe(0);
   });
 });

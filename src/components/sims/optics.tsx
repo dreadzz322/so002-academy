@@ -1,7 +1,7 @@
 // Оптические симуляторы: вихрь, спектр ОУМ (FFT), фракталы и многомасштабная маска, эталоны E03
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Slider, fmt } from '../ui';
-import { vortexField, windingNumber, phaseColor, intensityColor } from '../../lib/optics';
+import { vortexField, windingNumber, phaseColor, intensityColor, contourPhase, spectrumMoments, ringRadius } from '../../lib/optics';
 import { oamSpectrum, multiscale, pOf, convergenceL1, totalVariation, maskRms, phaseMask } from '../../lib/fft';
 
 const asset = (p: string) => import.meta.env.BASE_URL + p;
@@ -56,9 +56,100 @@ export function VortexSim() {
       <div className="readout">
         <span>U = A(r)·exp(iℓφ + iδ), A = (r/w)^|ℓ|·exp[−(r/w)²]</span>
         <span>набег фазы по кругу вокруг центра / 2π = {w}</span>
+        <span>самое яркое кольцо: r = w·√(|ℓ|/2) = {ell === 0 ? '0 (яркий центр)' : `${fmt(ringRadius(ell), 3)}w`}</span>
         <span>{ell === 0 ? 'ℓ = 0: в центре яркое пятно, вихря нет' : `ℓ = ${ell}: в центре тёмная точка, фаза там не определена`}</span>
       </div>
       <p className="sim-note">Фазу камера не видит как яркость — её карта здесь построена расчётом. Чистая фазовая маска (ε) меняет карту фазы, но не входную интенсивность: левое изображение при движении ε не меняется. После распространения это уже не так (см. эталоны E03).</p>
+    </div>
+  );
+}
+
+/* ---------- Контур вокруг вихря: свёрнутая и развёрнутая фаза ---------- */
+export function ContourSim() {
+  const [ell, setEll] = useState(1);
+  const [cx, setCx] = useState(0), [cy, setCy] = useState(0), [R, setR] = useState(1);
+  const [eps, setEps] = useState(0);
+  const size = 140, ext = 2.5;
+  const mask = useMemo(() => multiscale(3, 0.65, 3, [0, 0, 0]), []);
+  const field = useMemo(() => vortexField(ell, size, ext, mask, eps), [ell, eps, mask]);
+  const ref = useCanvas((ctx) => {
+    const img = ctx.createImageData(size, size);
+    for (let i = 0; i < size * size; i++) img.data.set([...phaseColor(field.phase[i]), 255], i * 4);
+    ctx.putImageData(img, 0, 0);
+    const toPx = (v: number) => ((v + ext) / (2 * ext)) * size;
+    ctx.strokeStyle = '#fff'; ctx.lineWidth = 2.5; ctx.beginPath();
+    ctx.arc(toPx(cx), size - toPx(cy), (R / (2 * ext)) * size, 0, 2 * Math.PI); ctx.stroke();
+    ctx.fillStyle = '#000'; ctx.beginPath(); ctx.arc(size / 2, size / 2, 2.5, 0, 2 * Math.PI); ctx.fill();
+  }, [field, cx, cy, R]);
+  const data = useMemo(() => contourPhase(ell, cx, cy, R, mask, eps), [ell, cx, cy, R, mask, eps]);
+  const enclosed = Math.hypot(cx, cy) < R;
+  const W = 320, H = 200;
+  const yMin = Math.min(0, ...data.unwrapped), yMax = Math.max(2 * Math.PI, ...data.unwrapped);
+  const X = (t: number) => (t / (2 * Math.PI)) * W, Y = (v: number) => H - 6 - ((v - yMin) / (yMax - yMin || 1)) * (H - 20);
+  const path = (arr: number[]) => arr.map((v, i) => `${i ? 'L' : 'M'}${X(data.t[i]).toFixed(1)},${Y(v).toFixed(1)}`).join('');
+  const turns = Array.from({ length: Math.floor(yMax / (2 * Math.PI)) - Math.ceil(yMin / (2 * Math.PI)) + 1 }, (_, i) => (Math.ceil(yMin / (2 * Math.PI)) + i) * 2 * Math.PI);
+  return (
+    <div className="sim">
+      <div className="simgrid">
+        <figure>
+          <canvas ref={ref} width={size} height={size} style={{ width: '100%', imageRendering: 'pixelated' }} role="img" aria-label="Карта фазы с контуром" />
+          <figcaption>Фаза (циклическая шкала), белый круг — контур, чёрная точка — центр вихря</figcaption>
+        </figure>
+        <svg viewBox={`0 0 ${W} ${H + 14}`} role="img" aria-label="Фаза вдоль контура">
+          {turns.map((v) => <g key={v}><line x1={0} x2={W} y1={Y(v)} y2={Y(v)} stroke="#e8dfcc" /><text x={2} y={Y(v) - 2} fontSize="10" fontFamily="ui-monospace, monospace" fill="#55544a">{v === 0 ? '0' : `${Math.round(v / Math.PI)}π`}</text></g>)}
+          <path d={path(data.unwrapped)} fill="none" stroke="#233D49" strokeWidth="3" />
+          <path d={path(data.wrapped)} fill="none" stroke="#97703B" strokeWidth="1.5" strokeDasharray="5 3" />
+          <text x={W} y={H + 12} textAnchor="end" fontSize="10" fontFamily="ui-monospace, monospace" fill="#55544a">шаг вдоль контура: 0 … полный обход</text>
+        </svg>
+      </div>
+      <div className="controls">
+        <Slider label="ℓ" value={ell} min={-3} max={3} step={1} onChange={setEll} />
+        <Slider label="центр контура x" value={cx} min={-1.5} max={1.5} step={0.1} onChange={setCx} format={(v) => fmt(v, 1) + 'w'} />
+        <Slider label="центр контура y" value={cy} min={-1.5} max={1.5} step={0.1} onChange={setCy} format={(v) => fmt(v, 1) + 'w'} />
+        <Slider label="радиус контура" value={R} min={0.2} max={1.5} step={0.1} onChange={setR} format={(v) => fmt(v, 1) + 'w'} />
+        <Slider label="маска ε (гармоники 1, 3, 9)" value={eps} min={0} max={1} step={0.05} onChange={setEps} format={(v) => fmt(v, 2) + ' рад'} />
+      </div>
+      <div className="readout">
+        <span>контур {enclosed ? 'охватывает' : 'не охватывает'} центр вихря</span>
+        <span>набег развёрнутой фазы / 2π = заряд = {data.charge}</span>
+      </div>
+      <p className="sim-note">Охра — свёрнутая фаза, как её показал бы прибор: она прыгает вниз на 2π. Синяя — развёрнутая: на каждом скачке добавлено 2π. Контур разбит на 240 шагов; если контур проходит очень близко к центру, фаза меняется резко, и развёртку нужно делать мельче.</p>
+    </div>
+  );
+}
+
+/* ---------- Конструктор спектра ОУМ ---------- */
+export function OamBarsSim() {
+  const ms = [-3, -2, -1, 0, 1, 2, 3];
+  const [w, setW] = useState<number[]>([0, 0, 0.25, 0, 0.75, 0, 0]);
+  const P: Record<number, number> = Object.fromEntries(ms.map((m, i) => [m, w[i]]));
+  const { total, mean, sigma } = spectrumMoments(P);
+  const set = (vals: number[]) => setW(vals);
+  const W = 320, H = 150, bw = W / ms.length;
+  return (
+    <div className="sim">
+      <svg viewBox={`0 0 ${W} ${H + 18}`} role="img" aria-label={`Спектр, среднее ${fmt(mean, 3)}`}>
+        {ms.map((m, i) => { const p = total ? w[i] / total : 0; return <g key={m}>
+          <rect x={i * bw + 4} width={bw - 8} y={H - p * H} height={p * H} fill={m === 0 ? '#97703B' : '#233D49'} />
+          <text x={i * bw + bw / 2} y={H + 14} textAnchor="middle" fontSize="11" fontFamily="ui-monospace, monospace" fill="#55544a">{m}</text>
+          {p > 0 && <text x={i * bw + bw / 2} y={H - p * H - 3} textAnchor="middle" fontSize="10" fontFamily="ui-monospace, monospace">{fmt(p, 2)}</text>}
+        </g>; })}
+        {Number.isFinite(mean) && <line x1={((mean + 3.5) / 7) * W} x2={((mean + 3.5) / 7) * W} y1={0} y2={H} stroke="#96372E" strokeWidth="2" strokeDasharray="4 3" />}
+      </svg>
+      <div className="controls">
+        {ms.map((m, i) => <Slider key={m} label={`вес m = ${m}`} value={w[i]} min={0} max={1} step={0.05} onChange={(v) => set(w.map((x, j) => (j === i ? v : x)))} format={(v) => fmt(v, 2)} />)}
+      </div>
+      <div className="row">
+        <button className="btn small" onClick={() => set([0, 0, 0.25, 0, 0.75, 0, 0])}>P(−1) = 0,25; P(1) = 0,75</button>
+        <button className="btn small" onClick={() => set([0, 0, 0, 0, 0, 1, 0])}>чистая мода ℓ = 2</button>
+        <button className="btn small" onClick={() => set([0, 0, 0, 0.5, 0, 0.5, 0])}>P(0) = P(2) = 0,5</button>
+      </div>
+      <div className="readout" style={{ marginTop: 8 }}>
+        <span>сумма весов = {fmt(total, 2)} {Math.abs(total - 1) > 1e-9 && total > 0 ? '→ доли нормированы делением на сумму, чтобы ΣP = 1' : '(ΣP = 1)'}</span>
+        <span>⟨m⟩ = Σ m·P_m = {fmt(mean, 3)} ℏ на фотон (красный пунктир)</span>
+        <span>σ = {fmt(sigma, 3)} ℏ</span>
+      </div>
+      <p className="sim-note">Столбики — доли фотонов в модах m. Каждый отдельный фотон даёт целое m; дробным бывает только среднее.</p>
     </div>
   );
 }

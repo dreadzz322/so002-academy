@@ -1,7 +1,7 @@
 // Реестр симуляторов лаборатории
 import type { ReactNode } from 'react';
 import { AngleSim, CoordinatesSim, PowersSim, GraphSim, SinCosSim, WaveSim, SlopeSim, RmsSim, ComplexSim, InterferenceSim, PhaseMaskSim } from './basic';
-import { VortexSim, OamSim, FractalSim, LensSim } from './optics';
+import { VortexSim, OamSim, FractalSim, LensSim, ContourSim, OamBarsSim } from './optics';
 import { LogisticSim, LorenzSim } from './chaos';
 
 export interface SimInfo { id: string; title: string; mission: string; about: string; render: (initial?: unknown) => ReactNode }
@@ -20,6 +20,8 @@ export const SIMS: SimInfo[] = [
   { id: 'interference', title: 'Интерференция', mission: 'M011', about: 'Сложение двух полей, I(Δ), полосы', render: () => <InterferenceSim /> },
   { id: 'phasemask', title: 'Фаза под маской', mission: 'M012', about: 'Чистая фазовая модуляция и опорная волна', render: () => <PhaseMaskSim /> },
   { id: 'vortex', title: 'Виртуальный вихрь', mission: 'M013', about: 'Карты интенсивности и фазы, ℓ от −5 до 5', render: () => <VortexSim /> },
+  { id: 'contour', title: 'Обход вокруг вихря', mission: 'M014', about: 'Свёрнутая и развёрнутая фаза, топологический заряд', render: () => <ContourSim /> },
+  { id: 'oambars', title: 'Конструктор спектра ОУМ', mission: 'M015', about: 'Доли P_m, среднее и σ', render: () => <OamBarsSim /> },
   { id: 'lens', title: 'Цилиндрическая линза (эталоны E03)', mission: 'M016', about: 'Статические расчётные панели', render: () => <LensSim /> },
   { id: 'oam', title: 'Спектр ОУМ (FFT)', mission: 'M019', about: 'P_m, ΣP, среднее, σ, S, TV, сходимость', render: () => <OamSim /> },
   { id: 'fractal', title: 'Фракталы и маска', mission: 'M021', about: 'Кантор, Серпинский, D, маска δ(φ)', render: () => <FractalSim /> },
