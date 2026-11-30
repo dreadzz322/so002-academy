@@ -346,9 +346,12 @@ export function RmsSim() {
 export function ComplexSim() {
   const [z, setZ] = useState<[number, number]>([1, 1]);
   const [phi, setPhi] = useState(Math.PI / 4);
+  const [showSum, setShowSum] = useState(false);
+  const [w, setW] = useState<[number, number]>([1, -2]);
   const S = 40, C = 130;
   const [x, y] = z;
   const mod = Math.hypot(x, y);
+  const sum: [number, number] = [x + w[0], y + w[1]];
   return (
     <div className="sim">
       <div className="simgrid">
@@ -361,6 +364,12 @@ export function ComplexSim() {
           <line x1={C} y1={C} x2={C + x * S} y2={C - y * S} stroke="#96372E" strokeWidth="2.5" />
           <circle cx={C + x * S} cy={C - y * S} r="5" fill="#96372E" />
           <circle cx={C + S * Math.cos(phi)} cy={C - S * Math.sin(phi)} r="5" fill="#233D49" />
+          {showSum && <>
+            {/* w приставлена к концу z: «хвост к голове» */}
+            <line x1={C + x * S} y1={C - y * S} x2={C + sum[0] * S} y2={C - sum[1] * S} stroke="#97703B" strokeWidth="2.5" strokeDasharray="5 3" />
+            <line x1={C} y1={C} x2={C + sum[0] * S} y2={C - sum[1] * S} stroke="#2e6b3a" strokeWidth="3" />
+            <circle cx={C + sum[0] * S} cy={C - sum[1] * S} r="5" fill="#2e6b3a" />
+          </>}
         </svg>
         <div>
           <div className="controls">
@@ -373,11 +382,107 @@ export function ComplexSim() {
             <span>|z| = √(x² + y²) = {fmt(mod, 3)}</span>
             <span>arg z = {mod === 0 ? 'не определён' : `${piLabel(Math.atan2(y, x))} рад`}</span>
           </div>
+          <label className="row" style={{ marginTop: 8 }}><input type="checkbox" checked={showSum} onChange={(e) => setShowSum(e.target.checked)} /> сложить z с w</label>
+          {showSum && <>
+            <div className="controls">
+              <Slider label="Re w" value={w[0]} min={-2} max={2} step={0.5} onChange={(v) => setW([v, w[1]])} format={(v) => fmt(v, 1)} />
+              <Slider label="Im w" value={w[1]} min={-2} max={2} step={0.5} onChange={(v) => setW([w[0], v])} format={(v) => fmt(v, 1)} />
+            </div>
+            <div className="readout"><span>z + w = ({fmt(x, 1)} + {fmt(w[0], 1)}) + i({fmt(y, 1)} + {fmt(w[1], 1)}) = {fmt(sum[0], 1)} {sum[1] < 0 ? '−' : '+'} {fmt(Math.abs(sum[1]), 1)}i</span></div>
+          </>}
           <Slider label="φ для exp(iφ)" value={phi} min={0} max={2 * Math.PI} step={Math.PI / 12} onChange={setPhi} format={piLabel} />
           <div className="readout"><span>exp(iφ) = cos φ + i sin φ = {fmt(Math.cos(phi), 3)} + {fmt(Math.sin(phi), 3)}i, модуль 1</span></div>
         </div>
       </div>
-      <p className="sim-note">Красная точка — число z. Синяя точка — exp(iφ), она всегда лежит на окружности радиуса 1 (пунктир). Умножение на i поворачивает z на π/2 против часовой стрелки.</p>
+      <p className="sim-note">Красная точка — число z. Синяя точка — exp(iφ), она всегда лежит на окружности радиуса 1 (пунктир). Умножение на i поворачивает z на π/2 против часовой стрелки. Сумма (зелёная) — стрелка от начала до конца цепочки «z, затем w».</p>
+    </div>
+  );
+}
+
+/* ---------- 10. Интерференция двух полей ---------- */
+export function InterferenceSim() {
+  const [A1, setA1] = useState(1), [A2, setA2] = useState(1), [d, setD] = useState(0);
+  const I = A1 * A1 + A2 * A2 + 2 * A1 * A2 * Math.cos(d);
+  const S = 40, C = 110; // масштаб и центр векторной диаграммы
+  const tip1: [number, number] = [A1, 0], tip2: [number, number] = [A1 + A2 * Math.cos(d), A2 * Math.sin(d)];
+  const f: Frame = { x0: 0, x1: 2 * Math.PI, y0: 0, y1: 4.4, W: 300, H: 180 };
+  const Imax = (A1 + A2) ** 2 || 1;
+  // полосы: два наклонных пучка дают разность фаз, растущую вдоль x
+  const stripes = Array.from({ length: 120 }, (_, i) => {
+    const v = (A1 * A1 + A2 * A2 + 2 * A1 * A2 * Math.cos((i / 120) * 6 * Math.PI + d)) / Imax;
+    return `hsl(30, 15%, ${Math.round(8 + 88 * v)}%) ${(i / 120) * 100}%`;
+  });
+  return (
+    <div className="sim">
+      <div className="simgrid">
+        <svg viewBox="0 0 230 230" role="img" aria-label={`Сложение двух полей, разность фаз ${piLabel(d)}`}>
+          <line x1={10} x2={220} y1={C} y2={C} stroke="#ddd" />
+          <line x1={C - 80} y1={C} x2={C - 80 + tip1[0] * S} y2={C} stroke="#233D49" strokeWidth="3" />
+          <line x1={C - 80 + tip1[0] * S} y1={C} x2={C - 80 + tip2[0] * S} y2={C - tip2[1] * S} stroke="#97703B" strokeWidth="3" />
+          <line x1={C - 80} y1={C} x2={C - 80 + tip2[0] * S} y2={C - tip2[1] * S} stroke="#96372E" strokeWidth="2" strokeDasharray="5 3" />
+          <g fontSize="11" fontFamily="ui-monospace, monospace">
+            <text x={14} y={20} fill="#233D49">U₁ (синяя)</text><text x={14} y={34} fill="#97703B">U₂ (охра)</text><text x={14} y={48} fill="#96372E">U₁ + U₂</text>
+          </g>
+        </svg>
+        <svg viewBox={`0 0 ${f.W} ${f.H}`} role="img" aria-label="Интенсивность в зависимости от разности фаз">
+          <Axes f={f} xTicks={[Math.PI / 2, Math.PI, 1.5 * Math.PI, 2 * Math.PI]} yTicks={[1, 2, 3, 4]} xLabel="Δ" yLabel="I" xFmt={piLabel} />
+          <path d={pathOf(f, (t) => A1 * A1 + A2 * A2 + 2 * A1 * A2 * Math.cos(t))} fill="none" stroke="#233D49" strokeWidth="2" />
+          <circle cx={sx(f, d)} cy={sy(f, I)} r="6" fill="#96372E" />
+        </svg>
+      </div>
+      <div className="controls">
+        <Slider label="A₁" value={A1} min={0} max={1} step={0.1} onChange={setA1} format={(v) => fmt(v, 1)} />
+        <Slider label="A₂" value={A2} min={0} max={1} step={0.1} onChange={setA2} format={(v) => fmt(v, 1)} />
+        <Slider label="разность фаз Δ" value={d} min={0} max={2 * Math.PI} step={Math.PI / 12} onChange={setD} format={piLabel} />
+      </div>
+      <div className="readout">
+        <span>I = A₁² + A₂² + 2A₁A₂ cos Δ = {fmt(A1 * A1, 2)} + {fmt(A2 * A2, 2)} + {fmt(2 * A1 * A2 * Math.cos(d), 3)} = {fmt(I, 3)}</span>
+        <span>без интерференции было бы I₁ + I₂ = {fmt(A1 * A1 + A2 * A2, 2)}</span>
+      </div>
+      <div className="label">Полосы на экране от двух наклонных пучков (сдвиг Δ двигает полосы)</div>
+      <div style={{ height: 34, border: '1px solid #d9ccb2', background: `linear-gradient(90deg, ${stripes.join(',')})` }} role="img" aria-label="Интерференционные полосы" />
+      <p className="sim-note">Слева — стрелки полей «хвост к голове». Справа — график I(Δ): красная точка — текущее Δ. Учебная модель двух когерентных полей одинаковой поляризации.</p>
+    </div>
+  );
+}
+
+/* ---------- 11. Фазовая маска: невидима в одной плоскости, видна с опорой ---------- */
+export function PhaseMaskSim() {
+  const [eps, setEps] = useState(1), [k, setK] = useState(3), [ref, setRef] = useState(false);
+  const f: Frame = { x0: -3, x1: 3, y0: -0.2, y1: 4.2, W: 520, H: 200 };
+  const A = (x: number) => Math.exp(-(x * x) / 2);
+  const Phi = (x: number) => eps * Math.cos(k * x);
+  const R = 1; // опорная плоская волна с нулевой фазой
+  const Iref = (x: number) => A(x) ** 2 + R * R + 2 * A(x) * R * Math.cos(Phi(x));
+  const Iref0 = (x: number) => (A(x) + R) ** 2;
+  return (
+    <div className="sim">
+      <svg viewBox={`0 0 ${f.W} ${f.H}`} role="img" aria-label="Интенсивность за фазовой маской">
+        <Axes f={f} xTicks={[-2, -1, 1, 2]} yTicks={[1, 2, 3, 4]} xLabel="x" yLabel="I" />
+        {ref ? <>
+          <path d={pathOf(f, Iref0)} fill="none" stroke="#bbb" strokeWidth="1.5" strokeDasharray="5 4" />
+          <path d={pathOf(f, Iref, 800)} fill="none" stroke="#96372E" strokeWidth="2.5" />
+        </> : <>
+          <path d={pathOf(f, (x) => A(x) ** 2)} fill="none" stroke="#bbb" strokeWidth="5" />
+          <path d={pathOf(f, (x) => Math.abs(A(x) * Math.cos(Phi(x)) + 0) ** 2 + (A(x) * Math.sin(Phi(x))) ** 2, 800)} fill="none" stroke="#96372E" strokeWidth="2" />
+        </>}
+      </svg>
+      <svg viewBox={`0 0 ${f.W} 90`} role="img" aria-label="Фаза маски">
+        <line x1={0} x2={f.W} y1={45} y2={45} stroke="#ddd" />
+        <path d={Array.from({ length: 401 }, (_, i) => { const x = -3 + (6 * i) / 400; return `${i ? 'L' : 'M'}${((i / 400) * f.W).toFixed(1)},${(45 - (Phi(x) / 2) * 40).toFixed(1)}`; }).join('')} fill="none" stroke="#233D49" strokeWidth="1.5" />
+        <text x={4} y={12} fontSize="11" fontFamily="ui-monospace, monospace" fill="#233D49">фаза Φ(x) = ε cos(kx), шкала ±2 рад</text>
+      </svg>
+      <div className="controls">
+        <Slider label="сила маски ε, рад" value={eps} min={0} max={2} step={0.1} onChange={setEps} format={(v) => fmt(v, 1)} />
+        <Slider label="частота маски k" value={k} min={1} max={9} step={1} onChange={setK} />
+      </div>
+      <label className="row"><input type="checkbox" checked={ref} onChange={(e) => setRef(e.target.checked)} /> добавить опорную волну R = 1</label>
+      <div className="readout" style={{ marginTop: 6 }}>
+        {ref
+          ? <span>I = A² + R² + 2AR cos Φ — фаза проявилась (пунктир — то же без маски)</span>
+          : <span>I = |A·exp(iΦ)|² = A² — красная линия совпадает с серой при любом ε</span>}
+      </div>
+      <p className="sim-note">Амплитуда A(x) = exp(−x²/2) — учебный профиль пучка. Без опоры маска невидима: камера измеряет только |U|². С опорной волной (или после распространения пучка) фаза превращается в полосы яркости.</p>
     </div>
   );
 }

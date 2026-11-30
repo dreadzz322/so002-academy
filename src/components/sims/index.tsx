@@ -1,6 +1,6 @@
 // Реестр симуляторов лаборатории
 import type { ReactNode } from 'react';
-import { AngleSim, CoordinatesSim, PowersSim, GraphSim, SinCosSim, WaveSim, SlopeSim, RmsSim, ComplexSim } from './basic';
+import { AngleSim, CoordinatesSim, PowersSim, GraphSim, SinCosSim, WaveSim, SlopeSim, RmsSim, ComplexSim, InterferenceSim, PhaseMaskSim } from './basic';
 import { VortexSim, OamSim, FractalSim, LensSim } from './optics';
 import { LogisticSim, LorenzSim } from './chaos';
 
@@ -16,7 +16,9 @@ export const SIMS: SimInfo[] = [
   { id: 'wave', title: 'Амплитуда, частота, фаза', mission: 'M006', about: 'A cos(kx + θ)', render: () => <WaveSim /> },
   { id: 'slope', title: 'Секущая и касательная', mission: 'M007', about: 'Производная как предел наклона', render: () => <SlopeSim /> },
   { id: 'rms', title: 'Сумма, площадь, RMS', mission: 'M008', about: 'Прямоугольники и среднеквадратичное', render: () => <RmsSim /> },
-  { id: 'complex', title: 'Комплексная плоскость', mission: 'M009', about: 'z = x + iy, модуль, аргумент, exp(iφ)', render: () => <ComplexSim /> },
+  { id: 'complex', title: 'Комплексная плоскость', mission: 'M009', about: 'z = x + iy, сложение, умножение на i, модуль, аргумент, exp(iφ)', render: () => <ComplexSim /> },
+  { id: 'interference', title: 'Интерференция', mission: 'M011', about: 'Сложение двух полей, I(Δ), полосы', render: () => <InterferenceSim /> },
+  { id: 'phasemask', title: 'Фаза под маской', mission: 'M012', about: 'Чистая фазовая модуляция и опорная волна', render: () => <PhaseMaskSim /> },
   { id: 'vortex', title: 'Виртуальный вихрь', mission: 'M013', about: 'Карты интенсивности и фазы, ℓ от −5 до 5', render: () => <VortexSim /> },
   { id: 'lens', title: 'Цилиндрическая линза (эталоны E03)', mission: 'M016', about: 'Статические расчётные панели', render: () => <LensSim /> },
   { id: 'oam', title: 'Спектр ОУМ (FFT)', mission: 'M019', about: 'P_m, ΣP, среднее, σ, S, TV, сходимость', render: () => <OamSim /> },

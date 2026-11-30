@@ -59,9 +59,9 @@ describe('прогресс и XP', () => {
     let p = solveAll(emptyProgress(), 'M003'); // M002 ещё не освоена
     expect(xpOf(p)).toBe(0);
     expect(p.completedIds).not.toContain('M003');
-    p = recordAnswer(p, 'M009', 0, true, 0); // миссия в разработке
+    p = recordAnswer(p, 'M013', 0, true, 0); // миссия в разработке
     expect(xpOf(p)).toBe(0);
-    expect(READY_IDS.has('M009')).toBe(false);
+    expect(READY_IDS.has('M013')).toBe(false);
   });
 
   it('уровни: 0–7, при 800 XP — «курс пройден» без 8-го уровня', () => {
