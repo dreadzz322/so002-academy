@@ -59,9 +59,9 @@ describe('прогресс и XP', () => {
     let p = solveAll(emptyProgress(), 'M003'); // M002 ещё не освоена
     expect(xpOf(p)).toBe(0);
     expect(p.completedIds).not.toContain('M003');
-    p = recordAnswer(p, 'M032', 0, true, 0); // миссия в разработке
+    p = recordAnswer(p, 'M999', 0, true, 0); // несуществующая миссия
     expect(xpOf(p)).toBe(0);
-    expect(READY_IDS.has('M032')).toBe(false);
+    expect(READY_IDS.has('M999')).toBe(false);
   });
 
   it('уровни: 0–7, при 800 XP — «курс пройден» без 8-го уровня', () => {
@@ -86,10 +86,10 @@ describe('5) экспорт и импорт', () => {
     expect(validateImport('{"version":1,"completedIds":"M001"}').ok).toBe(false);
   });
   it('неизвестные и неготовые id не засчитываются', () => {
-    const r = validateImport(JSON.stringify({ version: 1, completedIds: ['M001', 'M999', 'M030', 'M001'], attempts: {}, notes: [], currentId: 'M001', updatedAt: '' }));
+    const r = validateImport(JSON.stringify({ version: 1, completedIds: ['M001', 'M999', 'X030', 'M001'], attempts: {}, notes: [], currentId: 'M001', updatedAt: '' }));
     expect(r.ok).toBe(true);
     expect(r.progress?.completedIds).toEqual(['M001']);
-    expect(r.unknownIds).toEqual(['M999', 'M030']);
+    expect(r.unknownIds).toEqual(['M999', 'X030']);
     expect(xpOf(r.progress!)).toBe(25);
   });
   it('объединение не дублирует миссии', () => {

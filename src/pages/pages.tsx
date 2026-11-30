@@ -42,9 +42,15 @@ export function HomePage() {
             <p>{nextM.hook}</p>
             <a className="btn primary" href={href('mission', nextM.id)}>{progress.completedIds.length ? 'Продолжить' : 'Начать расследование'}</a>
           </> : <>
-            <h2>Все готовые миссии освоены</h2>
-            <p>Готово уроков на сайте: {READY_IDS.size} из {CURRICULUM.length}. Следующие главы в разработке — загляни в лабораторию и архив.</p>
-            <a className="btn" href={href('lab')}>В лабораторию</a>
+            {READY_IDS.size === CURRICULUM.length ? <>
+              <h2>Курс пройден</h2>
+              <p>Все {CURRICULUM.length} миссий освоены. Дальше — настоящая работа: план E04a/E04b на доске расследования и черновик предложения в лаборатории.</p>
+              <a className="btn" href={href('board')}>К доске расследования</a>
+            </> : <>
+              <h2>Все готовые миссии освоены</h2>
+              <p>Готово уроков на сайте: {READY_IDS.size} из {CURRICULUM.length}. Следующие главы в разработке — загляни в лабораторию и архив.</p>
+              <a className="btn" href={href('lab')}>В лабораторию</a>
+            </>}
           </>}
         </Sheet>
         <Sheet code="личное дело">

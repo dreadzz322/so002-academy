@@ -5,7 +5,9 @@ import { CURRICULUM } from '../src/data/curriculum';
 import { SIM_BY_ID } from '../src/components/sims';
 import { checkNumeric } from '../src/lib/numeric';
 import { c, add, mul, abs, abs2, arg, polar, intensityOfSum, interferenceFormula } from '../src/lib/complex';
-import { emptyProgress, recordAnswer, xpOf } from '../src/lib/progress';
+import { emptyProgress, recordAnswer, xpOf, levelOf } from '../src/lib/progress';
+import { clopperPearson, wilson, multinomial, witnessLikelihood, likelihoodPeaks } from '../src/lib/stats';
+import { DANGER } from '../src/components/sims/research';
 import { ringRadius, contourPhase, spectrumMoments } from '../src/lib/optics';
 import { multiscale, oamSpectrum, pOf, totalVariation } from '../src/lib/fft';
 import { avgCosProduct, dftCoeff, SIGNALS, entropyBits, tvDistance } from '../src/lib/spectral';
@@ -13,8 +15,12 @@ import { fixedPoints, period2, detectPeriod, lyapunov, iterate, noisyIterate, lo
 import { sierpinskiBoxes, slope, weierstrassD, topHarmonicShare, minimalResonance, describeResonance, tvExponent } from '../src/lib/fractal';
 
 describe('целостность уроков', () => {
-  it('готовы M001–M028, порядок совпадает с картой', () => {
-    expect([...READY_IDS]).toEqual(CURRICULUM.slice(0, 28).map((x) => x.id));
+  it('готовы все 32 миссии, порядок совпадает с картой', () => {
+    expect([...READY_IDS]).toEqual(CURRICULUM.map((x) => x.id));
+  });
+  it('публичный сайт: в уроках нет упоминания цели вступить в группу', () => {
+    const text = JSON.stringify(MISSIONS);
+    expect(text).not.toMatch(/вступ(ить|ление) в группу|присоедини/i);
   });
   for (const m of MISSIONS) {
     it(`${m.id}: вопросы корректны, модель существует, слои урока заполнены`, () => {
@@ -79,10 +85,58 @@ describe('глава III: комплексные числа и интерфер�
     expect(abs2(add(polar(1, Math.PI), c(1)))).toBeCloseTo(0, 14);
     expect(abs2(add(polar(1, Math.PI / 3), c(1)))).toBeCloseTo(3, 12); // пример из M012
   });
-  it('цепочка всех готовых миссий M001…M028 даёт 700 XP', () => {
+  it('полный курс M001…M032: 800 XP, ранг 7 и «курс пройден» без восьмого уровня', () => {
     let p = emptyProgress();
     for (const m of MISSIONS) m.questions.forEach((_, i) => { p = recordAnswer(p, m.id, i, true, 0); });
-    expect(xpOf(p)).toBe(700);
+    expect(xpOf(p)).toBe(800);
+    expect(levelOf(xpOf(p))).toMatchObject({ level: 7, done: true, rank: 'Научный исследователь' });
+  });
+});
+
+describe('глава VIII: статистика и обратная задача', () => {
+  it('Клоппер–Пирсон: 256/256 → нижняя граница 0,025^(1/256) ≈ 0,9857', () => {
+    const [lo, hi] = clopperPearson(256, 256);
+    expect(lo).toBeCloseTo(0.025 ** (1 / 256), 6);
+    expect(hi).toBe(1);
+  });
+  it('Уилсон для 271/300 совпадает с E02b: [0,865; 0,932]', () => {
+    const [lo, hi] = wilson(271, 300);
+    expect(lo).toBeCloseTo(0.8646, 3); expect(hi).toBeCloseTo(0.9319, 3);
+  });
+  it('Клоппер–Пирсон шире Уилсона и накрывает долю', () => {
+    const cp = clopperPearson(30, 100), w = wilson(30, 100);
+    expect(cp[0]).toBeLessThan(0.3); expect(cp[1]).toBeGreaterThan(0.3);
+    expect(cp[1] - cp[0]).toBeGreaterThan(w[1] - w[0]);
+  });
+  it('мультиномиальный счёт: сумма = N, оценки сходятся как 1/√N', () => {
+    const P = [0.03, 0.1, 0.74, 0.1, 0.03];
+    for (const N of [100, 10_000, 1_000_000]) expect(multinomial(P, N, 3).reduce((a, b) => a + b, 0)).toBe(N);
+    const err = (N: number) => {
+      let s = 0; for (let seed = 1; seed <= 40; seed++) s += (multinomial(P, N, seed)[2] / N - 0.74) ** 2;
+      return Math.sqrt(s / 40);
+    };
+    const e4 = err(10_000), e6 = err(1_000_000);
+    expect(e4).toBeGreaterThan(0.002); expect(e4).toBeLessThan(0.008); // теория √(0,74·0,26/10⁴) ≈ 0,0044
+    expect(e4 / e6).toBeGreaterThan(5); expect(e4 / e6).toBeLessThan(20); // теория 10
+  });
+  it('проверка предложения: ловит «впервые», «доказано», «100%», но не «не доказанный»', () => {
+    expect(DANGER.test('Мы впервые показали')).toBe(true);
+    expect(DANGER.test('Доказано, что свет хранит фазу')).toBe(true);
+    expect(DANGER.test('работает в 100 % случаев')).toBe(true);
+    expect(DANGER.test('конечная сумма — не доказанный фрактал')).toBe(false);
+    expect(DANGER.test('новизна не установлена')).toBe(false);
+  });
+  it('одно измерение даёт два кандидата ±ψ, второе со сдвигом π/2 — один', () => {
+    const A = 1, B = 0.95, psi = 1.0, s = 0.01;
+    const one = witnessLikelihood([{ value: A + B * Math.cos(psi), shift: 0 }], A, B, s);
+    const p1 = likelihoodPeaks(one.psi, one.L, 0.5);
+    expect(p1).toHaveLength(2);
+    expect(Math.min(...p1.map((p) => Math.abs(p - psi)))).toBeLessThan(0.02);
+    expect(Math.min(...p1.map((p) => Math.abs(p + psi)))).toBeLessThan(0.02);
+    const two = witnessLikelihood([{ value: A + B * Math.cos(psi), shift: 0 }, { value: A + B * Math.cos(psi + Math.PI / 2), shift: Math.PI / 2 }], A, B, s);
+    const p2 = likelihoodPeaks(two.psi, two.L, 0.5);
+    expect(p2).toHaveLength(1);
+    expect(Math.abs(p2[0] - psi)).toBeLessThan(0.02);
   });
 });
 

@@ -5,6 +5,7 @@ import { VortexSim, OamSim, FractalSim, LensSim, ContourSim, OamBarsSim } from '
 import { LogisticSim, LorenzSim, CobwebSim, DivergenceSim } from './chaos';
 import { HarmonicsSim, FourierSim, CompareSim } from './spectral';
 import { BoxCountSim, MaskZoomSim, ResonanceSim } from './fractal';
+import { CountingSim, InverseSim, LoopDesignSim, ProposalSim } from './research';
 
 export interface SimInfo { id: string; title: string; mission: string; about: string; render: (initial?: unknown) => ReactNode }
 
@@ -37,5 +38,9 @@ export const SIMS: SimInfo[] = [
   { id: 'cobweb', title: 'Паутинная диаграмма', mission: 'M025', about: 'Итерации, неподвижные точки, устойчивость', render: () => <CobwebSim /> },
   { id: 'divergence', title: 'Хаос или шум', mission: 'M027', about: 'Разбегание траекторий, λ, режим шума', render: () => <DivergenceSim /> },
   { id: 'lorenz', title: 'Система Лоренца', mission: 'M028', about: 'RK4, проекция 3D, проверка шага', render: () => <LorenzSim /> },
+  { id: 'counting', title: 'Счётчик фотонов', mission: 'M029', about: 'Разброс оценок, интервалы Уилсона и Клоппера–Пирсона', render: () => <CountingSim /> },
+  { id: 'inverse', title: 'Обратная задача', mission: 'M030', about: 'Мода-свидетель, зеркальная ветвь, второе измерение', render: () => <InverseSim /> },
+  { id: 'loopdesign', title: 'Конструктор петли E05', mission: 'M031', about: 'Чек-лист оптической обратной связи', render: () => <LoopDesignSim /> },
+  { id: 'proposal', title: 'Исследовательское предложение', mission: 'M032', about: 'Одна страница с проверкой формулировок', render: () => <ProposalSim /> },
 ];
 export const SIM_BY_ID = Object.fromEntries(SIMS.map((s) => [s.id, s]));
