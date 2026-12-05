@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ProgressProvider, useProgress, useRoute, href } from './state';
 import { xpOf, levelOf, MAX_XP } from './lib/progress';
 import { MissionPage } from './pages/MissionPage';
+import { FinalPage } from './pages/FinalPage';
 import { HomePage, MapPage, LabPage, BoardPage, ReferencePage, JournalPage, ProgressPage } from './pages/pages';
 
 const NAV = [
@@ -20,6 +21,7 @@ function Shell() {
     case '': content = <HomePage />; break;
     case 'map': content = <MapPage />; break;
     case 'mission': content = <MissionPage id={route[1] ?? 'M001'} key={route[1]} />; break;
+    case 'final': content = <FinalPage id={route[1] ?? 'F1'} key={route[1]} />; break;
     case 'lab': content = <LabPage simId={route[1]} key={route[1] ?? 'lab'} />; break;
     case 'board': content = <BoardPage />; break;
     case 'reference': content = <ReferencePage />; break;
@@ -27,7 +29,7 @@ function Shell() {
     case 'progress': content = <ProgressPage />; break;
     default: content = <section className="sheet"><h1>Страница не найдена</h1><a href={href('')}>На главную</a></section>;
   }
-  const current = page === 'mission' ? 'map' : page;
+  const current = page === 'mission' || page === 'final' ? 'map' : page;
   return (
     <div className="app">
       <a href="#main" className="sr-only">К содержанию</a>

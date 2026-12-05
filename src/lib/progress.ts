@@ -1,6 +1,7 @@
 // Прогресс ученика: схема JSON v1, XP, ранги, навыки, хранение, импорт/экспорт.
 import { CURRICULUM, prerequisitesOf } from '../data/curriculum';
 import { MISSION_BY_ID, READY_IDS } from '../data/missions';
+import { FINALS, FINAL_BY_ID } from '../data/finals';
 import type { Progress, Skill, Note } from '../types';
 
 export const XP_PER_MISSION = 25;
@@ -65,6 +66,29 @@ export function recordAnswer(p: Progress, missionId: string, qIndex: number, cor
   return { ...p, attempts, completedIds, currentId: missionId, updatedAt: new Date().toISOString() };
 }
 
+// ---------- Итоговые дела глав (без XP, дают печать «Глава закрыта») ----------
+export function finalUnlocked(p: Progress, fid: string): boolean {
+  const f = FINAL_BY_ID[fid];
+  if (!f) return false;
+  const done = new Set(validCompleted(p));
+  return CURRICULUM.filter((c) => c.chapter === f.chapter).every((c) => done.has(c.id));
+}
+
+export function finalSolved(p: Progress, fid: string): boolean {
+  const f = FINAL_BY_ID[fid];
+  return !!f && f.questions.every((_, i) => p.attempts[fid]?.[String(i)]?.solved);
+}
+
+export function recordFinal(p: Progress, fid: string, qIndex: number, correct: boolean, hintsUsed: number): Progress {
+  if (!FINAL_BY_ID[fid] || !finalUnlocked(p, fid)) return p;
+  const prevM = p.attempts[fid] ?? {};
+  const prevQ = prevM[String(qIndex)] ?? { tries: 0, solved: false, hintsUsed: 0 };
+  const q = { tries: prevQ.tries + 1, solved: prevQ.solved || correct, hintsUsed: Math.max(prevQ.hintsUsed, hintsUsed) };
+  return { ...p, attempts: { ...p.attempts, [fid]: { ...prevM, [String(qIndex)]: q } }, updatedAt: new Date().toISOString() };
+}
+
+export const closedChapters = (p: Progress) => FINALS.filter((f) => finalSolved(p, f.id)).map((f) => f.chapter);
+
 export function addNote(p: Progress, text: string, missionId?: string): Progress {
   const note: Note = { id: `N${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`, text: text.slice(0, 5000), missionId, createdAt: new Date().toISOString() };
   return { ...p, notes: [...p.notes, note], updatedAt: note.createdAt };
@@ -123,7 +147,7 @@ export function validateImport(text: string): ImportResult {
   const attempts: Progress['attempts'] = {};
   if (d.attempts && typeof d.attempts === 'object') {
     for (const [mid, qs] of Object.entries(d.attempts as Record<string, unknown>)) {
-      if (!KNOWN.has(mid) || !qs || typeof qs !== 'object') continue;
+      if ((!KNOWN.has(mid) && !FINAL_BY_ID[mid]) || !qs || typeof qs !== 'object') continue; // миссии и итоговые дела
       attempts[mid] = {};
       for (const [qi, a] of Object.entries(qs as Record<string, unknown>)) {
         const at = a as Record<string, unknown>;
@@ -180,6 +204,7 @@ export function syncMarkdown(p: Progress): string {
     `- XP: ${xp} из ${MAX_XP}`,
     `- Ранг: ${lv.level} — ${lv.rank}${lv.done ? ' (курс пройден)' : ''}`,
     `- Освоено миссий: ${validCompleted(p).length} из ${CURRICULUM.length} (готовых уроков на сайте: ${READY_IDS.size})`,
+    `- Закрыто глав (итоговые дела): ${closedChapters(p).length} из ${FINALS.length}${closedChapters(p).length ? ` — ${closedChapters(p).join(', ')}` : ''}`,
     '',
     '## Освоенные миссии',
     ...validCompleted(p).map((id) => `- ${id} ${MISSION_BY_ID[id]?.title ?? ''}`),

@@ -5,7 +5,8 @@ import { CURRICULUM } from '../src/data/curriculum';
 import { SIM_BY_ID } from '../src/components/sims';
 import { checkNumeric } from '../src/lib/numeric';
 import { c, add, mul, abs, abs2, arg, polar, intensityOfSum, interferenceFormula } from '../src/lib/complex';
-import { emptyProgress, recordAnswer, xpOf, levelOf } from '../src/lib/progress';
+import { emptyProgress, recordAnswer, xpOf, levelOf, recordFinal, finalUnlocked, finalSolved, closedChapters, validateImport, syncJson } from '../src/lib/progress';
+import { FINALS, FINAL_BY_ID } from '../src/data/finals';
 import { clopperPearson, wilson, multinomial, witnessLikelihood, likelihoodPeaks } from '../src/lib/stats';
 import { DANGER } from '../src/components/sims/research';
 import { ringRadius, contourPhase, spectrumMoments } from '../src/lib/optics';
@@ -90,6 +91,43 @@ describe('глава III: комплексные числа и интерфер�
     for (const m of MISSIONS) m.questions.forEach((_, i) => { p = recordAnswer(p, m.id, i, true, 0); });
     expect(xpOf(p)).toBe(800);
     expect(levelOf(xpOf(p))).toMatchObject({ level: 7, done: true, rank: 'Научный исследователь' });
+  });
+});
+
+describe('итоговые дела глав', () => {
+  it('8 дел, по одному на главу, все вопросы корректны и принимают свой правильный ответ', () => {
+    expect(FINALS.map((f) => f.chapter)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+    for (const f of FINALS) {
+      expect(f.questions.length).toBeGreaterThanOrEqual(4);
+      f.questions.forEach((q) => {
+        expect(q.hint && q.hint2 && q.explanation).toBeTruthy();
+        if (q.kind === 'numeric') {
+          const typed = String(Number(q.answer.toFixed(6))).replace('.', ',');
+          expect(checkNumeric(typed, q.answer, Math.max(q.tolerance, 1e-6), q.unit).correct, `${f.id}: ${q.question}`).toBe(true);
+        } else expect(q.correctIndex).toBeLessThan(q.options.length);
+      });
+    }
+  });
+  it('дело открывается только после 4 миссий главы, не даёт XP и ставит печать', () => {
+    let p = emptyProgress();
+    p = recordFinal(p, 'F1', 0, true, 0);
+    expect(p.attempts.F1).toBeUndefined(); // закрыто
+    for (const m of MISSIONS.slice(0, 4)) m.questions.forEach((_, i) => { p = recordAnswer(p, m.id, i, true, 0); });
+    expect(finalUnlocked(p, 'F1')).toBe(true);
+    expect(finalUnlocked(p, 'F2')).toBe(false);
+    const xpBefore = xpOf(p);
+    FINAL_BY_ID.F1.questions.forEach((_, i) => { p = recordFinal(p, 'F1', i, true, 0); });
+    expect(finalSolved(p, 'F1')).toBe(true);
+    expect(closedChapters(p)).toEqual([1]);
+    expect(xpOf(p)).toBe(xpBefore);
+    // экспорт/импорт сохраняет ответы дела
+    const r = validateImport(syncJson(p));
+    expect(finalSolved(r.progress!, 'F1')).toBe(true);
+  });
+  it('числа дел: σ двух гармоник, e^3,5, n для 0,3%', () => {
+    expect(Math.sqrt(0.125 * (1 + 1.95 ** 2))).toBeCloseTo(0.7748, 3);
+    expect(Math.exp(3.5)).toBeCloseTo(33.12, 2);
+    expect(minimalResonance([1, 4, 16])!.W).toBe(5);
   });
 });
 

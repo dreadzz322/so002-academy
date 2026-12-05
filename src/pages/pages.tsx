@@ -4,6 +4,7 @@ import { CURRICULUM, CHAPTERS, ROMAN } from '../data/curriculum';
 import { MISSION_BY_ID, READY_IDS } from '../data/missions';
 import { EVIDENCE, LITERATURE, FIGURES, STATUS_MARK, type Evidence, type Status } from '../data/evidence';
 import { GLOSSARY, FORMULAS } from '../data/glossary';
+import { FINALS } from '../data/finals';
 import { SKILLS, type Progress } from '../types';
 import { useProgress, href } from '../state';
 import { Sheet, Tex, FieldNote } from '../components/ui';
@@ -11,7 +12,22 @@ import { SIMS, SIM_BY_ID } from '../components/sims';
 import {
   xpOf, levelOf, skillProgress, isUnlocked, isCompleted, isReady, nextMission, MAX_XP, RANKS,
   validateImport, mergeProgress, emptyProgress, resetStorage, syncMarkdown, syncJson, storageStatus, addNote,
+  finalSolved, finalUnlocked, closedChapters,
 } from '../lib/progress';
+
+function Stamps({ p }: { p: Progress }) {
+  const closed = closedChapters(p);
+  return (
+    <div style={{ marginTop: 10 }}>
+      <p className="mono" style={{ fontSize: 13, margin: '0 0 6px' }}>Печати глав: {closed.length} из {FINALS.length}</p>
+      <div className="row" style={{ gap: 6 }}>
+        {FINALS.map((f) => closed.includes(f.chapter)
+          ? <a key={f.id} href={href('final', f.id)} className="badge done" title={f.title}>{ROMAN[f.chapter - 1]} ✓</a>
+          : <a key={f.id} href={href('final', f.id)} className="badge lock" title={f.title}>{ROMAN[f.chapter - 1]}</a>)}
+      </div>
+    </div>
+  );
+}
 
 const asset = (p: string) => import.meta.env.BASE_URL + p;
 
@@ -58,6 +74,7 @@ export function HomePage() {
           <h2>{lv.rank}</h2>
           <p className="mono">{xp} / {MAX_XP} XP {lv.done ? '· курс пройден' : `· до следующего ранга ${lv.toNext} XP`}</p>
           <SkillBars p={progress} />
+          <Stamps p={progress} />
           <p className="muted" style={{ fontSize: 13 }}>Ранг отражает учебный прогресс на этом сайте, а не профессиональную квалификацию и не научную достоверность результатов.</p>
         </Sheet>
       </div>
@@ -108,6 +125,18 @@ export function MapPage() {
                 </a>
               );
             })}
+            {(() => {
+              const f = FINALS[ci];
+              const solved = finalSolved(progress, f.id), open = finalUnlocked(progress, f.id);
+              const badge = solved ? ['done', '✓ ГЛАВА ЗАКРЫТА'] : open ? ['open', '▶ ОТКРЫТО'] : ['lock', '⊘ ПОСЛЕ 4 МИССИЙ'];
+              return (
+                <a href={href('final', f.id)} className={'mcard' + (solved ? ' done' : '') + (!open && !solved ? ' locked' : '')} style={{ borderStyle: 'dashed' }}>
+                  <span className="id"><span>ИТОГОВОЕ ДЕЛО</span><span className={'badge ' + badge[0]}>{badge[1]}</span></span>
+                  <h3>{f.title}</h3>
+                  <p>Задача на всю главу. Без XP — даёт печать «Глава закрыта».</p>
+                </a>
+              );
+            })()}
           </div>
         </section>
       ))}
@@ -315,6 +344,7 @@ export function ProgressPage() {
         <h1>Прогресс и синхронизация</h1>
         <p className="mono">Ранг {lv.level} · {lv.rank} · {xp} / {MAX_XP} XP{lv.done ? ' · курс пройден' : ''}</p>
         <SkillBars p={progress} />
+        <Stamps p={progress} />
         <p className="muted" style={{ fontSize: 13 }}>Ранги: {RANKS.map((r, i) => `${i} ${r}`).join(' · ')}. Уровень = ⌊XP / 100⌋.</p>
         {storageStatus() === 'memory' && <p className="notice">Браузер не дал сохранить прогресс (приватный режим или переполнение). Прогресс живёт только до закрытия вкладки — сделай экспорт.</p>}
       </Sheet>
